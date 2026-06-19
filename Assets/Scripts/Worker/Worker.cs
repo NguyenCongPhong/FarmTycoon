@@ -1,4 +1,5 @@
 ﻿using NUnit.Framework;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -18,8 +19,8 @@ public class Worker : Character
     public int carryCapacity = 10;
 
     [Header("Carry Visual")]
-    [SerializeField] private Transform carryVisualRoot;     // điểm gắn quả trên đầu worker
-    [SerializeField] private GameObject carryFruitPrefab;    // model quả hiện khi đang mang hàng
+    //[SerializeField] private Transform carryVisualRoot;     // điểm gắn quả trên đầu worker
+    //[SerializeField] private GameObject carryFruitPrefab;    // model quả hiện khi đang mang hàng
     [SerializeField] private List<Transform> carryFruitPositions; // các vị trí spawn quả trên worker (nếu muốn spawn nhiều quả)
 
     [Header("Origin")]
@@ -31,7 +32,8 @@ public class Worker : Character
     private float currentCarryingValue = 0f;       // tổng giá trị (tiền) đang mang theo
     private float actionTimer = 0f;
     private GameObject carryVisualInstance;
-    private bool isSpawning = false;               // true trong lúc đang đi từ điểm spawn vào originPoint
+    private bool isSpawning = false;
+    private List<GameObject> carriedFruits = new List<GameObject>();// true trong lúc đang đi từ điểm spawn vào originPoint
 
     protected override void Awake()
     {
@@ -62,7 +64,7 @@ public class Worker : Character
                 break;
 
             case CharacterState.Delivering:
-                HandleDelivering();
+                //HandleDelivering();
                 break;
 
             case CharacterState.Idle:
@@ -101,6 +103,7 @@ public class Worker : Character
         else if (currentCustomerTarget != null)
         {
             currentState = CharacterState.Delivering;
+            StartCoroutine(TransferFruitsToCustomer());
         }
         else
         {
@@ -116,62 +119,125 @@ public class Worker : Character
         actionTimer -= Time.deltaTime;
         if (actionTimer <= 0f)
         {
-            //if (animator != null) animator.SetBool("IsHarvesting", false);
-
-            if (currentPlantTarget != null && currentPlantTarget.Harvest(this))
+            if (currentPlantTarget != null)
             {
-                // Plant.Harvest() đã gọi SetCarriedGoods() để truyền số lượng + giá trị
-                currentPlantTarget = null;
-                ShowCarryVisual(true);
+                List<GameObject> fruits = currentPlantTarget.Harvest(this);
 
-                // Tìm Customer đang chờ để giao hàng
-                Customer customer = CustomerManager.Instance?.GetAvailableCustomer();
-                if (customer != null)
+                if (fruits.Count > 0)
                 {
-                    AssignDeliveryTask(customer);
+                    // Bắt đầu stack quả, và chờ stack xong mới đi giao
+                    StartCoroutine(StackFruitsAndThenGoToCustomer(fruits));
+                    currentPlantTarget = null;
                 }
                 else
                 {
-                    // Không có khách -> báo cho WorkerManager để chờ hoặc bán trực tiếp
-                    WorkerManager.Instance?.RequestDeliveryAssignment(this);
+                    ReturnToOrigin();
                 }
-            }
-            else
-            {
-                // Harvest thất bại (hết hàng) -> quay về gốc
-                ReturnToOrigin();
             }
         }
     }
 
-    // ───────────────────────── Delivering ─────────────────────────
-    private void HandleDelivering()
+    private IEnumerator StackFruitsAndThenGoToCustomer(List<GameObject> fruits)
     {
-        if (currentCustomerTarget == null)
+        carriedFruits.Clear();
+
+        for (int i = 0; i < fruits.Count && i < carryFruitPositions.Count; i++)
         {
-            ReturnToOrigin();
-            return;
+            GameObject fruit = fruits[i];
+            if (fruit == null) continue;
+
+            carriedFruits.Add(fruit);
+            Transform targetSlot = carryFruitPositions[i];
+
+            fruit.transform.SetParent(targetSlot);
+            StartCoroutine(MoveFruitToPosition(fruit, targetSlot.position, 0.6f));
+
+            yield return new WaitForSeconds(0.12f);
         }
 
-        bool success = currentCustomerTarget.ReceiveFruits(this, currentCarryingAmount);
-        if (success)
+        // === STACK XONG === → Mới tìm và đi đến Customer
+        Customer customer = CustomerManager.Instance?.GetAvailableCustomer();
+        if (customer != null)
         {
-            currentCarryingAmount = 0;
-            currentCarryingValue = 0f;
-            currentCustomerTarget = null;
-            ShowCarryVisual(false);
-
-            ReturnToOrigin();
+            AssignDeliveryTask(customer);
         }
         else
         {
-            // Customer không còn nhận hàng (đã rời đi giữa đường) -> tìm khách khác
-            Customer next = CustomerManager.Instance?.GetAvailableCustomer();
-            if (next != null)
-                AssignDeliveryTask(next);
-            else
-                WorkerManager.Instance?.RequestDeliveryAssignment(this);
+            WorkerManager.Instance?.RequestDeliveryAssignment(this);
+            ReturnToOrigin();
         }
+    }
+
+    private IEnumerator MoveFruitToPosition(GameObject fruit, Vector3 target, float duration)
+    {
+        Vector3 start = fruit.transform.position;
+        float time = 0f;
+
+        while (time < duration)
+        {
+            time += Time.deltaTime;
+            fruit.transform.position = Vector3.Lerp(start, target, time / duration);
+            yield return null;
+        }
+        fruit.transform.position = target;
+    }
+
+    // ───────────────────────── Delivering ─────────────────────────
+    //private void HandleDelivering()
+    //{
+    //    if (currentCustomerTarget == null)
+    //    {
+    //        ReturnToOrigin();
+    //        return;
+    //    }
+
+    //    bool success = currentCustomerTarget.ReceiveFruits(this, currentCarryingAmount);
+    //    if (success)
+    //    {
+    //        currentCarryingAmount = 0;
+    //        currentCarryingValue = 0f;
+    //        currentCustomerTarget = null;
+    //        ShowCarryVisual(false);
+
+    //        ReturnToOrigin();
+    //    }
+    //    else
+    //    {
+    //        // Customer không còn nhận hàng (đã rời đi giữa đường) -> tìm khách khác
+    //        Customer next = CustomerManager.Instance?.GetAvailableCustomer();
+    //        if (next != null)
+    //            AssignDeliveryTask(next);
+    //        else
+    //            WorkerManager.Instance?.RequestDeliveryAssignment(this);
+    //    }
+    //}
+
+    private IEnumerator TransferFruitsToCustomer()
+    {
+        if (currentCustomerTarget == null) yield break;
+
+        List<Transform> customerReceivePoint = currentCustomerTarget.FruitHoldPoints;
+
+        for (int i = 0; i < carriedFruits.Count; i++)
+        {
+            GameObject fruit = carriedFruits[i];
+            if (fruit == null) continue;
+
+            fruit.transform.SetParent(customerReceivePoint[i]);
+
+            Vector3 targetPos = customerReceivePoint[i].position + new Vector3(0, i * 0.4f, 0);
+            StartCoroutine(MoveFruitToPosition(fruit, targetPos, 0.55f));
+
+            yield return new WaitForSeconds(0.1f);
+        }
+
+        int amount = carriedFruits.Count;
+        currentCustomerTarget.ReceiveFruits(this, amount);
+
+        carriedFruits.Clear();
+        currentCustomerTarget = null;
+
+        ReturnToOrigin();
     }
 
     private void ReturnToOrigin()
@@ -184,21 +250,21 @@ public class Worker : Character
     // ───────────────────────── Carry Visual ─────────────────────────
     private void ShowCarryVisual(bool show)
     {
-        if (carryFruitPrefab == null || carryVisualRoot == null) return;
+        //if (carryFruitPrefab == null || carryVisualRoot == null) return;
 
-        if (show)
-        {
-            for (int i = 0; i < 3; i++)
-            {
-                //if (carryVisualInstance == null)
-                carryVisualInstance = Instantiate(carryFruitPrefab, carryFruitPositions[i]);
-                carryVisualInstance.SetActive(true);
-            }
-        }
-        else if (carryVisualInstance != null)
-        {
-            carryVisualInstance.SetActive(false);
-        }
+        //if (show)
+        //{
+        //    for (int i = 0; i < 3; i++)
+        //    {
+        //        //if (carryVisualInstance == null)
+        //        carryVisualInstance = Instantiate(carryFruitPrefab, carryFruitPositions[i]);
+        //        carryVisualInstance.SetActive(true);
+        //    }
+        //}
+        //else if (carryVisualInstance != null)
+        //{
+        //    carryVisualInstance.SetActive(false);
+        //}
     }
 
     // ───────────────────────── Public API ─────────────────────────

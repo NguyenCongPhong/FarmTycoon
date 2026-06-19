@@ -36,7 +36,7 @@ public class CustomerManager : Singleton<CustomerManager>
     {
         foreach (var slot in activeSlots)
         {
-            if (slot.HasCustomer && slot.CurrentCustomer.IsAvailableForDelivery)
+            if (slot.HasCustomer)
                 return slot.CurrentCustomer;
         }
         return null;
@@ -75,8 +75,8 @@ public class CustomerManager : Singleton<CustomerManager>
     {
         activeSlots.Add(slot);
         var customer = GetCustomerFromPool();
-        //slot.AssignCustomer(customer);
-        //WorkerManager.Instance?.NotifyCustomerAvailable(customer);
+        slot.AssignCustomer(customer);
+        WorkerManager.Instance?.NotifyCustomerAvailable(customer);
 
         SpawnCustomerToSlot(customer, slot);
     }

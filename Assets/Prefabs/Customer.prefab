@@ -1364,8 +1364,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1710722fd9551194f9e08b1a546e4e60, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  requiredAmount: 1
-  patienceTime: 30
+  fruitHoldPoints:
+  - {fileID: 6189031941684784857}
+  - {fileID: 2134864908244946697}
+  - {fileID: 6514167691253798742}
   animator: {fileID: 1677055900559989277}
   receiptVFX: {fileID: 0}
 --- !u!1 &5693225996506118139

@@ -191,28 +191,26 @@ public class Plant : MonoBehaviour, IInteractable
         }
     }
 
-    public bool Harvest(Worker worker)
+    public List<GameObject> Harvest(Worker worker)
     {
-        if (currentState != PlantState.Ready || currentStock <= 0) return false;
+        if (currentState != PlantState.Ready || activeFruits.Count == 0)
+            return new List<GameObject>();
 
         currentState = PlantState.Harvesting;
-        int harvested = currentStock;
+
+        List<GameObject> harvestedFruits = new List<GameObject>(activeFruits);
+        activeFruits.Clear();
         currentStock = 0;
 
-        foreach (var fruit in activeFruits) if (fruit) Destroy(fruit);
-        activeFruits.Clear();
+        // Tính lợi nhuận
+        float profit = harvestedFruits.Count * data.baseProfit * GetProfitMultiplier();
+        //EconomyManager.Instance.AddCoins((BigInteger)profit);
+        //UIManager.Instance?.ShowFloatingText(transform.position + Vector3.up * 2f, $"+{profit}", Color.yellow);
 
-        // Giá bán được "đóng băng" ngay tại thời điểm thu hoạch này,
-        // không bị ảnh hưởng nếu cấp độ/buff thay đổi trong lúc Worker đang mang hàng đi giao.
-        float profitPerFruit = data.baseProfit * GetProfitMultiplier();
-        float totalValue = harvested * profitPerFruit;
+        // Reset cây sau một lúc
+        Invoke(nameof(ResetToReady), 1.2f);
 
-        worker.SetCarriedGoods(harvested, totalValue);
-
-        //UIManager.Instance?.ShowFloatingText(transform.position + Vector3.up * 2f, $"+{totalValue}", Color.yellow);
-
-        Invoke(nameof(ResetToReady), 0.6f);
-        return true;
+        return harvestedFruits;
     }
 
     private void ResetToReady()

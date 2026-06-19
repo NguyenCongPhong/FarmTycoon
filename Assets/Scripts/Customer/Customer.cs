@@ -32,9 +32,11 @@ public class Customer : MonoBehaviour
 
     public event Action<Customer> OnCustomerLeft;          // Báo cho CustomerManager để trả về pool
 
+    public List<Transform> FruitHoldPoints => fruitHoldPoints;
+
     public CustomerState State => currentState;
-    public int RequiredAmount => requiredAmount;
-    public bool IsAvailableForDelivery => currentState == CustomerState.Waiting;
+    //public int RequiredAmount => requiredAmount;
+    //public bool IsAvailableForDelivery => currentState == CustomerState.Waiting;
 
     private void Awake()
     {
@@ -59,11 +61,11 @@ public class Customer : MonoBehaviour
                 break;
 
             case CustomerState.Waiting:
-                waitTimer += Time.deltaTime;
-                if (waitTimer >= patienceTime)
-                {
-                    LeaveWithoutBuying();
-                }
+                //waitTimer += Time.deltaTime;
+                //if (waitTimer >= patienceTime)
+                //{
+                //    LeaveWithoutBuying();
+                //}
                 break;
 
             case CustomerState.MovingToEnd:
@@ -126,7 +128,7 @@ public class Customer : MonoBehaviour
     public bool ReceiveFruits(Worker worker, int amount)
     {
         if (currentState != CustomerState.Waiting) return false;
-        if (amount < requiredAmount) return false;
+        //if (amount < requiredAmount) return false;
 
         if (receiptVFX != null)
             Instantiate(receiptVFX, transform.position + Vector3.up, Quaternion.identity);
