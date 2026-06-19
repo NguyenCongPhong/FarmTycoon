@@ -33,6 +33,8 @@ public class BuildPopupUI : MonoBehaviour
         costText.text = $"{plant.data.baseBuildCost:N0}";
         iconImage.sprite = plant.data.icon;
 
+        closeButton.gameObject.SetActive(false);
+
         StopAllCoroutines();
         StartCoroutine(ShowRoutine());
         // Kiểm tra đủ tiền

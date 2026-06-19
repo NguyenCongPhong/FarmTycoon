@@ -1,5 +1,4 @@
 ﻿using System.Collections.Generic;
-using System.Numerics;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -28,6 +27,10 @@ public class Plant : MonoBehaviour, IInteractable
     [Header("Countdown UI")]
     [SerializeField] private ProgressBarUI countdownBar;   // Thanh tiến trình trên hộp
 
+    [Header("Worker Stand Point")]
+    [Tooltip("Điểm Worker di chuyển tới để thu hoạch — đặt cách gốc cây 1 khoảng để né collider")]
+    [SerializeField] private Transform harvestStandPoint;
+
     [Header("Data")]
     public PlantData data;
 
@@ -38,6 +41,11 @@ public class Plant : MonoBehaviour, IInteractable
 
     private float timer = 0f;
     private List<GameObject> activeFruits = new List<GameObject>();
+
+    private GameObject vfxUpgrade;
+
+    public Vector3 HarvestStandPoint =>
+       harvestStandPoint != null ? harvestStandPoint.position : transform.position;
 
     private void Awake()
     {
@@ -124,6 +132,14 @@ public class Plant : MonoBehaviour, IInteractable
 
         if (countdownBar) countdownBar.gameObject.SetActive(false);
 
+        PlantManager.Instance?.NotifyPlantReady(this);
+
+        if (vfxUpgrade != null)
+        {
+            //liveStockHomeController.vfxPool.ReturnToPool(vfxUpgrade);
+            //vfxUpgrade = null;
+        }
+
         if (boxVisual) boxVisual.SetActive(false);
         if (treeVisual) treeVisual.SetActive(true);
 
@@ -186,10 +202,14 @@ public class Plant : MonoBehaviour, IInteractable
         foreach (var fruit in activeFruits) if (fruit) Destroy(fruit);
         activeFruits.Clear();
 
-        float profit = harvested * data.baseProfit * GetProfitMultiplier();
-        //EconomyManager.Instance.AddCoins((BigInteger)profit);
+        // Giá bán được "đóng băng" ngay tại thời điểm thu hoạch này,
+        // không bị ảnh hưởng nếu cấp độ/buff thay đổi trong lúc Worker đang mang hàng đi giao.
+        float profitPerFruit = data.baseProfit * GetProfitMultiplier();
+        float totalValue = harvested * profitPerFruit;
 
-        //UIManager.Instance?.ShowFloatingText(transform.position + Vector3.up * 2f, $"+{profit}", Color.yellow);
+        worker.SetCarriedGoods(harvested, totalValue);
+
+        //UIManager.Instance?.ShowFloatingText(transform.position + Vector3.up * 2f, $"+{totalValue}", Color.yellow);
 
         Invoke(nameof(ResetToReady), 0.6f);
         return true;
